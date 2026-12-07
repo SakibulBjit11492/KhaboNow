@@ -42,7 +42,9 @@ GRANT SELECT ON VIEW     KHABONOW_DB.CONSUME.V_CITY_DAILY_KPIS TO ROLE KHABONOW_
 -- Deliberately NOT granted: RAW, CURATED, LANDING, OPS schemas, KHABONOW_ETL_WH.
 
 -- ---------------------------------------------------------------
--- 3. Give the role to the current user so the security tests can run.
+-- 3. Assigning the role to people is NOT done here: which users get it
+--    differs per environment. Done once by hand in a worksheet:
+--      SET me = CURRENT_USER();
+--      GRANT ROLE KHABONOW_ANALYST TO USER IDENTIFIER($me);
+--    (Session variables like $me don't work inside EXECUTE IMMEDIATE FROM.)
 -- ---------------------------------------------------------------
-SET me = CURRENT_USER();
-GRANT ROLE KHABONOW_ANALYST TO USER IDENTIFIER($me);
