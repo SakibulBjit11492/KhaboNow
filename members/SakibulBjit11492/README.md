@@ -53,3 +53,28 @@ returned "No new data", and the scorecard stayed 13/13 PASS.
 **Why 96 raw rows but 63 curated?** Raw keeps everything the vendor sent, including the re-sent
 part1 file (new name, so load metadata can't detect it). The curated layer keeps the latest event
 per order with `QUALIFY ROW_NUMBER()`.
+
+## M6: Consumption and security
+
+**Secure view** `KHABONOW_DB.CONSUME.V_CITY_DAILY_KPIS`: one row per city per day
+(8 rows: 4 cities × 2 days), no customer-level columns. Totals match curated:
+63 orders, 51 delivered, 9 cancelled, 39060.00 delivered revenue.
+`SECURE` hides the definition; `COPY GRANTS` keeps the analyst's SELECT when the view is replaced.
+
+**Role** `KHABONOW_ANALYST` (rolls up to SYSADMIN): USAGE on `KHABONOW_BI_WH`,
+USAGE on `KHABONOW_DB` and `KHABONOW_DB.CONSUME`, SELECT on the view. Nothing else.
+Assigning the role to users is a one-time manual step (session variables don't work in `EXECUTE IMMEDIATE FROM`).
+
+### Security tests (as KHABONOW_ANALYST, `USE SECONDARY ROLES NONE`, warehouse KHABONOW_BI_WH)
+| Test | Action | Expected | Result |
+|---|---|---|---|
+| T1 | SELECT from V_CITY_DAILY_KPIS | 8 rows | PASS (8 rows) |
+| T2 | SELECT from CURATED.ORDERS_CURATED | fails | PASS (schema not authorized) |
+| T3 | SELECT from RAW.ORDERS_RAW | fails | PASS (schema not authorized) |
+| T4 | GET_DDL on the view | fails | PASS (object does not exist or not authorized) |
+| T5 | USE WAREHOUSE KHABONOW_ETL_WH | fails | PASS (object does not exist or not authorized) |
+
+**Why can the analyst read the view but not the table?** A view runs with its owner's privileges.
+The analyst only needs SELECT on the view; the view reads ORDERS_CURATED on the owner's behalf.
+`USE SECONDARY ROLES NONE` was essential: otherwise Snowsight's secondary roles (incl. ACCOUNTADMIN)
+would make the "should fail" tests pass.
