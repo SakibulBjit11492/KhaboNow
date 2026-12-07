@@ -71,11 +71,20 @@ RAW.DELIVERIES_RAW ──► CURATED.DT_DELIVERIES_PARSED  (TARGET_LAG = DOWNSTR
 - **Delivery columns only for DELIVERED orders:** `LEFT JOIN … AND o.status = 'DELIVERED'`.
 - **Refresh modes** (`SHOW DYNAMIC TABLES`): DT_ORDERS_LATEST = ADAPTIVE, DT_DELIVERIES_PARSED = ADAPTIVE,
   ORDERS_CURATED = FULL. Default `AUTO` resolved these at creation.
-  ✍️ *Reason given for FULL:* TODO (full `refresh_mode_reason` text)
+  Reason given for FULL: *"Change tracking is not supported on queries containing outer joins with …"*.
+  My `LEFT JOIN` has an extra condition (`AND o.status = 'DELIVERED'`) inside `ON`, so Snowflake can't
+  work out incrementally which rows change when an order's status flips. FULL is fine at 63 rows. At scale
+  I'd keep only the key in `ON` and blank out non-delivered columns in the `SELECT`
+  (`IFF(o.status = 'DELIVERED', d.rider_id, NULL)`), so the table could refresh incrementally, and I'd set
+  `REFRESH_MODE` explicitly instead of `AUTO` (`GET_DDL` shows `refresh_mode = AUTO`).
 - Checkpoint after batch 1: 47 rows, 0 duplicates, CANCELLED 4 / DELIVERED 29 / OUT_FOR_DELIVERY 9 / PLACED 1 / PREPARING 4, revenue 20790.00.
 
 **Deliveries 1047 and 1050** arrived on 1 Dec but their order rows were rejected.
-✍️ *What happens to them (own words):* TODO
+On 1 Dec their order rows were broken and went to quarantine, so they weren't in `ORDERS_CURATED`
+(it starts FROM orders, so a delivery with no order has nothing to join to). Their deliveries stayed in
+`DELIVERIES_RAW`, because raw keeps everything the vendor sent. In batch 2 the vendor re-sent the corrected
+order rows, and the dynamic tables joined them to the waiting deliveries automatically, with no code change.
+Both now show as DELIVERED with rider data (1047: R07 Tanvir, 1050: R04 Jamal).
 
 ## 3.3 Batch 2: incremental test
 
