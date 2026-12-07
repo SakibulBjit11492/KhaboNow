@@ -8,6 +8,10 @@ CREATE OR REPLACE FILE FORMAT KHABONOW_DB.RAW.FF_ORDERS_CSV
   EMPTY_FIELD_AS_NULL = TRUE
   TIMESTAMP_FORMAT = 'YYYY-MM-DD HH24:MI:SS';
 
--- JSON format for deliveries (one object per line on 1 Dec)
+-- JSON format for deliveries.
+-- 1 Dec files: one object per line. From 2 Dec: one big JSON array per file.
+-- STRIP_OUTER_ARRAY = TRUE turns each array element into its own row,
+-- and does nothing to files that have no outer array, so it handles both.
 CREATE OR REPLACE FILE FORMAT KHABONOW_DB.RAW.FF_DELIVERIES_JSON
-  TYPE = JSON;
+  TYPE = JSON
+  STRIP_OUTER_ARRAY = TRUE;
